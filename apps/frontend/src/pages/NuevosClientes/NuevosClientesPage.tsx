@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { UserPlus, User, Car, Clock, CheckCircle2, Trash2, Inbox } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { UserPlus, User, Car, Clock, CheckCircle2, Trash2, Inbox, Search, X } from 'lucide-react';
 import { usePendientes, useDeleteCliente, useDeletePendientes } from '../../features/clientes/hooks/useClientes';
 import { ClienteFormModal } from '../Clientes/ClienteFormModal';
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
+import { rankBy, scorePendiente } from '../../core/search/matchers';
 
 /**
  * Bandeja de "Nuevos clientes": clientes agregados en caliente SIN código.
@@ -16,6 +17,13 @@ export const NuevosClientesPage = () => {
   const [completarId, setCompletarId] = useState<number | null>(null);
   const [descartarData, setDescartarData] = useState<{ id: number; nombre: string } | null>(null);
   const [descartarTodosConfirm, setDescartarTodosConfirm] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // La bandeja llega completa desde el servidor, así que se filtra en el navegador.
+  const filteredPendientes = useMemo(
+    () => rankBy<any>(pendientes, searchQuery.trim(), scorePendiente),
+    [pendientes, searchQuery],
+  );
 
   const handleDescartar = (id: number, nombre: string) => {
     setDescartarData({ id, nombre });
@@ -42,7 +50,30 @@ export const NuevosClientesPage = () => {
           </Button>
         )}
       </div>
-      <p className="text-gray-500 mb-8">Clientes agregados sin código. Completalos asignándoles un código (y lo que falte).</p>
+      <p className="text-gray-500 mb-6">Clientes agregados sin código. Completalos asignándoles un código (y lo que falte).</p>
+
+      <div className="mb-6 relative">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <Search className="text-gray-400" size={20} />
+        </div>
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Buscar por nombre, teléfono, dirección, sector, Charlie, unidad, chofer..."
+          className="w-full pl-10 pr-10 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
+            title="Limpiar búsqueda"
+          >
+            <X size={18} />
+          </button>
+        )}
+      </div>
 
       {isLoading ? (
         <div className="flex justify-center py-20">
@@ -54,9 +85,15 @@ export const NuevosClientesPage = () => {
           <h3 className="text-xl font-medium text-gray-700 mb-2">Bandeja al día 🎉</h3>
           <p className="text-[0.9375rem] max-w-md mx-auto">No hay clientes pendientes de completar. Cuando agregues uno sin código, va a aparecer acá.</p>
         </div>
+      ) : filteredPendientes.length === 0 ? (
+        <div className="text-center py-[60px] px-5 text-gray-500 bg-white rounded-lg border border-gray-200 border-dashed">
+          <Search size={64} className="mx-auto mb-5 opacity-30 text-gray-500" />
+          <p className="text-[1.125rem] font-medium text-gray-700">No se encontraron resultados para "{searchQuery}".</p>
+          <p className="text-sm text-gray-400 mt-1">Intenta con otro nombre, teléfono, dirección, Charlie o unidad.</p>
+        </div>
       ) : (
         <div className="grid gap-4 grid-cols-[repeat(auto-fill,minmax(260px,1fr))]">
-          {pendientes.map((c: any) => (
+          {filteredPendientes.map((c: any) => (
             <div key={c.id} className="bg-white rounded-xl p-5 border border-gray-200 border-l-4 border-l-amber-400 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 mb-2">

@@ -80,6 +80,21 @@ const USUARIO_FIELDS: FieldDef<any>[] = [
 ];
 
 
+// Bandeja de "Nuevos clientes": no tienen código; además de sus datos se busca por la
+// primera carrera (la que muestra la tarjeta: Charlie y unidad).
+const PENDIENTE_FIELDS: FieldDef<any>[] = [
+  { weight: 50, get: (c) => c?.nombre },
+  { weight: 45, get: (c) => c?.carreras?.[0]?.creadoPor?.nombre },
+  { weight: 45, get: (c) => c?.carreras?.[0]?.creadoPor?.username },
+  { weight: 40, get: (c) => c?.telefono },
+  { weight: 40, get: (c) => c?.telefonoAlt },
+  { weight: 40, get: (c) => c?.carreras?.[0]?.unidad?.numeroUnidad },
+  { weight: 35, get: (c) => c?.carreras?.[0]?.unidad?.choferNombre },
+  { weight: 20, get: (c) => c?.sector?.nombre },
+  { weight: 15, get: (c) => c?.direccion },
+  { weight: 10, get: (c) => c?.descripcion },
+];
+
 // --- Núcleo del scoring ---
 
 const norm = (v: unknown): string => (v == null ? '' : String(v).toLowerCase());
@@ -152,7 +167,18 @@ export const scoreCarrera = (carrera: any, query: string): number => {
   }
   return scoreFields(carrera, query, CARRERA_FIELDS);
 };
-export const scoreUsuario = (usuario: any, query: string): number => scoreFields(usuario, query, USUARIO_FIELDS);
+export const scorePendiente = (cliente: any, query: string): number => {
+  const q = query.trim();
+  // Query PURAMENTE NUMÉRICA: número de unidad exacto (igual que en carreras). Recién desde
+  // 4 dígitos se busca también en el resto de campos (teléfono), para que "1" no traiga todo.
+  if (/^\d+$/.test(q)) {
+    const numUnidad = cliente?.carreras?.[0]?.unidad?.numeroUnidad;
+    if (numUnidad != null && Number(numUnidad) === Number(q)) return 300;
+    if (q.length < 4) return 0;
+  }
+  return scoreFields(cliente, query, PENDIENTE_FIELDS);
+};
+export const scoreUsuario =(usuario: any, query: string): number => scoreFields(usuario, query, USUARIO_FIELDS);
 
 // --- searchText para opciones de <Select> (busca por todos los campos, no solo el label visible) ---
 
