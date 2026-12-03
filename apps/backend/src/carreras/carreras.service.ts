@@ -183,16 +183,16 @@ export class CarrerasService {
    * `cursor = id de la última carrera cargada` — el WHERE id < cursor usa el índice
    * de la PK directo, así que cavar 50 páginas cuesta lo mismo que la primera
    * (a diferencia de OFFSET/LIMIT, que escanea y descarta todas las filas saltadas).
-   * `desde`/`hasta` filtran por rango de fecha usando el índice (creado_por, created_at)
-   * o (created_at) según el rol.
+   * `desde`/`hasta` filtran por rango de fecha usando el índice (created_at).
+   *
+   * NO filtra por rol: el historial es completo para todos, incluidas las CHARLIE, para que
+   * cualquiera pueda revisar las carreras de una compañera ante una novedad. Es solo consulta:
+   * modificar una carrera ajena sigue bloqueado (ver assertAcceso).
    */
-  async findAll(user: any, params: { desde?: Date; hasta?: Date; cursor?: number; take?: number; search?: string } = {}) {
+  async findAll(params: { desde?: Date; hasta?: Date; cursor?: number; take?: number; search?: string } = {}) {
     const take = params.take ?? 50;
 
     const where: Prisma.CarreraWhereInput = {};
-    if (user?.rol === 'CHARLIE' && user?.sub) {
-      where.creadoPorId = user.sub;
-    }
     if (params.desde || params.hasta) {
       where.createdAt = {
         ...(params.desde ? { gte: params.desde } : {}),
@@ -313,9 +313,9 @@ export class CarrerasService {
   }
 
   /**
-   * Ownership check para CHARLIE (mismo criterio que findAll/findPanel/findRecent: solo ve
-   * lo que ella creó). Devuelve 404, no 403 — así no confirma a un ID adivinado que la
-   * carrera existe pero es de otro, evitando enumeración de recursos ajenos.
+   * Ownership check para CHARLIE en el detalle y las acciones sobre una carrera (mismo criterio
+   * que findPanel/findRecent: solo opera lo que ella creó). El historial (findAll) sí muestra
+   * las de todas. Devuelve 404, no 403.
    */
   private assertAcceso(carrera: { id: number; creadoPorId: number | null }, user?: any) {
     if (user?.rol === 'CHARLIE' && user?.sub && carrera.creadoPorId !== user.sub) {

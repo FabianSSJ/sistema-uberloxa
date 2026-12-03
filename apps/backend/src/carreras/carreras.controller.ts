@@ -20,8 +20,8 @@ export class CarrerasController {
   }
 
   @Get()
-  findAll(@Req() req: any, @Query() query: FindCarrerasQueryDto) {
-    return this.carrerasService.findAll(req.user, {
+  findAll(@Query() query: FindCarrerasQueryDto) {
+    return this.carrerasService.findAll({
       desde: query.desde ? new Date(query.desde) : undefined,
       hasta: query.hasta ? new Date(query.hasta) : undefined,
       cursor: query.cursor,
